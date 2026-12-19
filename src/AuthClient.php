@@ -72,6 +72,60 @@ final readonly class AuthClient
         ]);
     }
 
+    public function oauthAuthorizeUrl(
+        string $provider,
+        string $redirectUri,
+        string $state,
+        string $codeChallenge,
+        string $codeChallengeMethod = 'S256',
+    ): string {
+        $this->assertOAuthProvider($provider);
+        $data = $this->request('POST', '/oauth/' . $provider . '/authorize-url', [
+            'json' => [
+                'redirectUri' => $redirectUri,
+                'state' => $state,
+                'codeChallenge' => $codeChallenge,
+                'codeChallengeMethod' => $codeChallengeMethod,
+            ],
+        ]);
+        $url = $data['url'] ?? null;
+        if (!is_string($url) || '' === $url) {
+            throw new InvalidArgumentException('url: непустая строка.');
+        }
+
+        return $url;
+    }
+
+    /**
+     * @param list<string> $roles
+     *
+     * @return array<string, mixed>
+     */
+    public function oauthExchange(
+        string $provider,
+        string $code,
+        string $redirectUri,
+        string $codeVerifier,
+        ?string $deviceId = null,
+        array $roles = [],
+        bool $allowRegistration = true,
+        string $state = '',
+    ): array {
+        $this->assertOAuthProvider($provider);
+
+        return $this->request('POST', '/oauth/' . $provider . '/exchange', [
+            'json' => [
+                'code' => $code,
+                'redirectUri' => $redirectUri,
+                'codeVerifier' => $codeVerifier,
+                'deviceId' => $deviceId,
+                'roles' => $roles,
+                'allowRegistration' => $allowRegistration,
+                'state' => $state,
+            ],
+        ]);
+    }
+
     /** @return array<string, mixed> */
     public function refresh(string $refreshToken): array
     {
@@ -141,6 +195,13 @@ final readonly class AuthClient
     {
         if ($userId < 1) {
             throw new InvalidArgumentException('userId: положительное число.');
+        }
+    }
+
+    private function assertOAuthProvider(string $provider): void
+    {
+        if (!in_array($provider, ['yandex', 'vk'], true)) {
+            throw new InvalidArgumentException('provider: yandex или vk.');
         }
     }
 }
