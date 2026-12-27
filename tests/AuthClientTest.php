@@ -78,6 +78,28 @@ final class AuthClientTest extends TestCase
         self::assertSame('a', $session['accessToken']);
     }
 
+    public function testDeferredRegistrationCannotRegisterOnLegacyServer(): void
+    {
+        $exchange = new MockResponse('{"registrationToken":"ticket","expiresIn":600}');
+        $complete = new MockResponse('{"accessToken":"access"}');
+        $sdk = new AuthClient(new MockHttpClient([$exchange, $complete]), 'http://auth.test', 'token');
+        $pending = $sdk->oauthExchange('yandex', 'code', 'https://app.test/cb', 'ver', deferRegistration: true);
+        self::assertSame('http://auth.test/api/sdk/oauth/yandex/exchange', $exchange->getRequestUrl());
+        $body = json_decode($exchange->getRequestOptions()['body'], true, 512, JSON_THROW_ON_ERROR);
+        self::assertFalse($body['allowRegistration']);
+        self::assertTrue($body['deferRegistration']);
+        self::assertSame(600, $pending['expiresIn']);
+
+        $session = $sdk->oauthCompleteRegistration('yandex', $pending['registrationToken'], ['ROLE_USER']);
+        self::assertSame('access', $session['accessToken']);
+        self::assertSame('POST', $complete->getRequestMethod());
+        self::assertSame('http://auth.test/api/sdk/oauth/yandex/complete-registration', $complete->getRequestUrl());
+        self::assertJsonStringEqualsJsonString(
+            '{"registrationToken":"ticket","roles":["ROLE_USER"]}',
+            $complete->getRequestOptions()['body'],
+        );
+    }
+
     public function testOAuthRejectsUnknownProvider(): void
     {
         $sdk = new AuthClient(new MockHttpClient(), 'http://auth.test', 'token');

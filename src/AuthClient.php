@@ -110,6 +110,7 @@ final readonly class AuthClient
         array $roles = [],
         bool $allowRegistration = true,
         string $state = '',
+        bool $deferRegistration = false,
     ): array {
         $this->assertOAuthProvider($provider);
 
@@ -120,9 +121,27 @@ final readonly class AuthClient
                 'codeVerifier' => $codeVerifier,
                 'deviceId' => $deviceId,
                 'roles' => $roles,
-                'allowRegistration' => $allowRegistration,
+                'allowRegistration' => !$deferRegistration && $allowRegistration,
+                ...($deferRegistration ? ['deferRegistration' => true] : []),
                 'state' => $state,
             ],
+        ]);
+    }
+
+    /**
+     * @param list<string> $roles
+     *
+     * @return array<string, mixed>
+     */
+    public function oauthCompleteRegistration(
+        string $provider,
+        #[\SensitiveParameter] string $registrationToken,
+        array $roles = [],
+    ): array {
+        $this->assertOAuthProvider($provider);
+
+        return $this->request('POST', '/oauth/' . $provider . '/complete-registration', [
+            'json' => ['registrationToken' => $registrationToken, 'roles' => $roles],
         ]);
     }
 
